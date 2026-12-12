@@ -1,0 +1,8 @@
+{
+  "name": "slack-water",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A small puzzle game: the tide moves when you do.",
+  "scripts": { "test": "node --test", "build": "node tools/build.mjs" }
+}

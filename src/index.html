@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slack Water</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A small puzzle game. The tide moves when you do.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<canvas id="scene" role="img" aria-label="The shore"></canvas>
+
+<header id="bar">
+  <button id="b-levels" class="quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg><span>Levels</span></button>
+  <div id="where"><h1 id="title"></h1><p id="count"></p></div>
+  <button id="b-sound" class="quiet" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500v-13L7.500 9.500z"/><path class="on" d="M15 9c1.600 1.700 1.600 4.300 0 6M17.500 6.500c3 3 3 8 0 11"/><path class="off" d="M15.500 9.500l5 5M20.500 9.500l-5 5"/></svg><span>Sound</span></button>
+</header>
+
+<p id="tip" aria-live="polite"></p>
+
+<footer id="deck">
+  <canvas id="chart" role="img" aria-label="Tide chart"></canvas>
+  <div id="keys">
+    <button id="b-undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6L4.500 10.500 9 15M5 10.500h9a5 5 0 010 10h-3"/></svg>Undo</button>
+    <button id="b-wait"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 15.500c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/></svg>Wait</button>
+    <button id="b-restart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.500 8A7.500 7.500 0 1019.500 13M19 3.500V8.500h-5"/></svg>Restart</button>
+    <button id="b-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.500h6M10 20.500h4M8.500 14.500a6 6 0 117 0c-.7.500-.7 1.300-.7 3h-5.600c0-1.700 0-2.500-.7-3z"/></svg>Hint</button>
+  </div>
+</footer>
+
+<section id="home" class="sheet">
+  <h2>Slack Water</h2>
+  <p>The tide moves when you do.</p>
+  <button id="b-play" class="main">Play</button>
+  <button id="b-home-levels" class="plain">Choose a level</button>
+</section>
+
+<section id="done" class="card" role="dialog" aria-labelledby="done-h" hidden>
+  <h2 id="done-h"></h2>
+  <p id="done-p"></p>
+  <div><button id="b-next" class="main">Next level</button><button id="b-again" class="plain">Play again</button></div>
+</section>
+
+<section id="levels" class="sheet" role="dialog" aria-label="Levels" hidden>
+  <div id="list"></div>
+  <button id="b-back" class="plain">Back to the shore</button>
+</section>
+
+</main>
+<script type="module" src="main.js"></script>
+</body>
+</html>
