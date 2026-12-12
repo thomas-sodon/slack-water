@@ -42,24 +42,30 @@ function shift(L, i, dx, dy) {
   return x < 0 || y < 0 || x >= L.w || y >= L.d ? -1 : y * L.w + x;
 }
 
-// Returns the next state, or null when the move is not allowed. A rock that has dropped in is recorded as -1.
+// Pushes the rock at cell `to`. Returns the new rocks and ground, or null when it will not budge.
+// A rock that has dropped in is recorded as -1.
+export function push(L, s, to, dx, dy) {
+  const { rocks, rafts, h } = s, k = rocks.indexOf(to), m = shift(L, to, dx, dy);
+  if (m < 0 || rocks.includes(m) || rafts.includes(m) || m === L.nest || h[m] > h[to]) return null;
+  const c = L.cockles.indexOf(m);
+  if (c >= 0 && !(s.got & (1 << c))) return null;
+  const moved = rocks.slice();
+  if (h[m] === h[to]) { moved[k] = m; return { rocks: moved, h }; }
+  const filled = h.slice(); filled[m] += 1; moved[k] = -1;
+  return { rocks: moved, h: filled };
+}
+
+// Returns the next state, or null when the move is not allowed.
 export function step(L, s, dir) {
   const [dx, dy] = DIRS[dir];
   const to = shift(L, s.p, dx, dy);
   if (to < 0) return null;
   const W = water(L, s.t), W2 = water(L, s.t + 1);
   let { rocks, rafts, h } = s;
-
-  const k = rocks.indexOf(to);
-  if (k >= 0) {
-    const m = shift(L, to, dx, dy);
-    if (m < 0 || rocks.includes(m) || rafts.includes(m) || m === L.nest) return null;
-    if (h[m] > h[to]) return null;
-    const c = L.cockles.indexOf(m);
-    if (c >= 0 && !(s.got & (1 << c))) return null;
-    rocks = rocks.slice();
-    if (h[m] === h[to]) rocks[k] = m;
-    else { rocks[k] = -1; h = h.slice(); h[m] += 1; }
+  if (rocks.includes(to)) {
+    const pushed = push(L, s, to, dx, dy);
+    if (!pushed) return null;
+    ({ rocks, h } = pushed);
   }
 
   let p = to;

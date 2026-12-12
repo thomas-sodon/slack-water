@@ -1,5 +1,5 @@
-import { DIRS, start, step, solve, won, water, moves, key } from './rules.js';
-import { CHAPTERS, LEVELS } from './levels.js';
+import { DIRS, start, step, push, solve, won, water, moves } from './rules.js';
+import { CHAPTERS, LEVELS, DEMO } from './levels.js';
 import { play, setSound, wake } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -20,7 +20,12 @@ const STONE = ['#8d9291', '#6c7172'];
 // Some browsers block storage inside embedded pages. The game still works, it just forgets.
 const store = {
   data: { best: {}, sound: true, last: 0 },
-  load() { try { Object.assign(this.data, JSON.parse(localStorage.getItem('slack-water') || '{}')); } catch {} },
+  load() { try { Object.assign(this.data, JSON.parse(localStorage.getItem('slack-water') || '{}')); } catch {}
+    const d = this.data, whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi; // saved data may be old or damaged
+    d.best = Object.fromEntries(Object.entries(Object(d.best)).filter(([i, v]) => whole(Number(i), 0, LEVELS.length - 1) && whole(v, 1, 1e6)));
+    if (!whole(d.last, 0, LEVELS.length - 1)) d.last = 0;
+    d.sound = d.sound !== false;
+  },
   save() { try { localStorage.setItem('slack-water', JSON.stringify(this.data)); } catch {} },
 };
 store.load();
@@ -28,15 +33,15 @@ const solved = () => Object.keys(store.data.best).length;
 const open = (i) => i in store.data.best || i < solved() + 3;
 
 // ---------- game state ----------
-let n = 0, L, S, past = [], anim = null, queued = null, demo = null, hint = null, shake = 0, finished = false, shownTurn = 0, sky = SKIES[0];
+let n = 0, lv = LEVELS[0], carded = false, L, S, past = [], anim = null, queue = [], demo = null, hint = null, shake = 0, finished = false, shownTurn = 0, sky = SKIES[0];
 const chapterOf = (i) => CHAPTERS.findLastIndex((c) => i >= c.from);
 
-function load(i) {
-  n = i; [L, S] = start(LEVELS[i]); past = []; anim = null; queued = null; hint = null; finished = false; shownTurn = 0;
-  sky = SKIES[chapterOf(i)];
+function load(i) { // i is a level number, or 'demo' for the title screen
+  n = i; lv = LEVELS[i] || DEMO; [L, S] = start(lv); past = []; anim = null; queue = []; carded = false; hint = null; finished = false; shownTurn = 0;
+  sky = SKIES[lv === DEMO ? 2 : chapterOf(i)];
   const css = document.documentElement.style;
   css.setProperty('--ink', sky.ink); css.setProperty('--panel', sky.panel); css.setProperty('--panel-solid', sky.solid); css.setProperty('--sky', sky.sky[1]);
-  $('title').textContent = `${i + 1}. ${LEVELS[i].name}`;
+  $('title').textContent = `${i + 1}. ${lv.name}`;
   $('done').hidden = true;
   say(tipFor(0));
   layout(); refresh();
@@ -44,7 +49,7 @@ function load(i) {
 
 const bits = (v) => v.toString(2).replace(/0/g, '').length;
 const touch = matchMedia('(pointer: coarse)').matches;
-const tipFor = (m) => { const v = LEVELS[n]; return m === 0 ? (v.tip || '') + (n ? '' : touch ? ' Swipe or tap to step.' : ' Arrow keys to step.') : m < 5 ? v.then || '' : ''; };
+const tipFor = (m) => { const v = lv; return m === 0 ? (v.tip || '') + (n !== 0 ? '' : touch ? ' Swipe or tap to step.' : ' Arrow keys to step.') : m < 5 ? v.then || '' : ''; };
 function say(t) { $('tip').textContent = t; }
 function refresh() {
   const c = L.cockles.length, got = bits(S.got), m = past.length;
@@ -62,12 +67,12 @@ function describe() {
 const through = (p, dir) => p + DIRS[dir][0] + DIRS[dir][1] * L.w;
 function go(dir) {
   if (finished || (demo === null && document.body.className)) return;
-  if (anim && anim.k < 0.82) { queued = dir; return; }
+  if (anim && anim.k < 0.82) { if (queue.length < 4) queue.push(dir); return; } // quick presses wait their turn
   const next = step(L, S, dir);
   if (!next) {
     if (demo !== null) return;
-    shake = 1; play.no();
-    say(moves(L, S).length ? whyNot(dir) : 'The tide has you. Undo a move or two.');
+    shake = 1; play.no(); queue = [];
+    const why = moves(L, S).length ? whyNot(dir) : 'The tide has you. Undo a move or two.'; if (why) say(why);
     return;
   }
   const mid = through(S.p, dir), W = water(L, S.t), W2 = water(L, S.t + 1);
@@ -80,6 +85,7 @@ function go(dir) {
     const moved = next.rocks.findIndex((r, i) => r !== anim.a.rocks[i]);
     if (moved >= 0) (next.rocks[moved] < 0 ? play.drop : play.rock)();
     if (next.got !== anim.a.got) play.cockle(bits(next.got) - 1);
+    else if (S.rafts.includes(S.p) && L.cockles.some((c, i) => c === S.p && !(S.got & (1 << i)))) say('The raft is covering that cockle. Come back for it on foot.');
     if (!moves(L, S).length && !won(L, S)) say('The tide has you. Undo a move or two.');
   }
   if (won(L, S)) { finished = true; if (demo === null) setTimeout(win, 620, past.length, record(past.length)); }
@@ -88,12 +94,14 @@ function go(dir) {
 function whyNot(dir) {
   const to = through(S.p, dir), [dx, dy] = DIRS[dir], x = S.p % L.w + dx, y = Math.floor(S.p / L.w) + dy;
   if (x < 0 || y < 0 || x >= L.w || y >= L.d) return '';
-  if (S.rocks.includes(to)) return 'The rock is stuck that way.';
+  if (S.rocks.includes(to) && !push(L, S, to, dx, dy)) return 'The rock is stuck that way.';
   return dir === 'wait' ? 'Not here. This spot is about to flood.' : 'That spot will be under water after this move.';
 }
 function undo() {
-  if (!past.length || demo !== null || (document.body.className)) return;
-  const a = S; S = past.pop(); finished = false; queued = null; hint = null; $('done').hidden = true;
+  if (demo !== null || document.body.className) return;
+  if (queue.length) { queue.pop(); return; } // take back a step that has not happened yet
+  if (!past.length) return;
+  const a = S; S = past.pop(); finished = false; carded = false; hint = null; $('done').hidden = true;
   anim = { a, b: S, mid: S.p, back: true, k: 0, ms: calm.matches ? 60 : 160, W: water(L, a.t), W2: water(L, S.t) };
   say(tipFor(past.length)); refresh();
 }
@@ -116,7 +124,8 @@ function record(count) { // saved at once, so leaving early cannot lose it. Retu
 function win(count, all) {
   if (!finished || past.length !== count) return; // undone in the meantime
   play.win();
-  const par = LEVELS[n].par, last = n === LEVELS.length - 1;
+  carded = true;
+  const par = lv.par, last = n === LEVELS.length - 1;
   $('done-h').textContent = count <= par ? 'Home, and not a step wasted' : 'Home and dry';
   $('done-p').textContent = (count <= par ? `${count} moves. Nobody can do it in fewer.` : `${count} moves. It can be done in ${par}.`) + (all ? ' That was the last of the thirty. Thank you for playing.' : '');
   $('b-next').textContent = last ? 'See all levels' : 'Next level';
@@ -125,7 +134,7 @@ function win(count, all) {
 
 // ---------- screens ----------
 function home() {
-  load(17); demo = 0; document.body.className = 'home'; $('home').hidden = false; $('levels').hidden = true;
+  load('demo'); demo = 0; document.body.className = 'home'; $('home').hidden = false; $('levels').hidden = true;
   demoPath = solve(L, S).path; demoWait = 1200;
   $('b-play').textContent = solved() ? 'Continue' : 'Play';
   layout();
@@ -135,7 +144,7 @@ function runDemo(dt) {
   if (demo === null || anim || document.hidden || calm.matches) return;
   if ((demoWait -= dt) > 0) return;
   if (demo < demoPath.length) { go(demoPath[demo++]); demoWait = 420; if (demo === demoPath.length) demoWait = 2200; }
-  else { load(17); demo = 0; demoWait = 1000; }
+  else { load('demo'); demo = 0; demoWait = 1000; }
 }
 function enter(i) { demo = null; document.body.className = ''; $('home').hidden = true; $('levels').hidden = true; load(i); }
 const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>';
@@ -154,7 +163,7 @@ function levels() {
   $('levels').hidden = false; $('levels').scrollTop = 0;
   (document.querySelector(`#list [data-i="${cameFromHome ? store.data.last : n}"]:enabled`) || $('b-back')).focus();
 }
-function back() { if (cameFromHome) home(); else { document.body.className = ''; $('levels').hidden = true; if (finished) $('done').hidden = false; } }
+function back() { if (cameFromHome) home(); else { document.body.className = ''; $('levels').hidden = true; if (carded) { $('done').hidden = false; $('b-next').focus({ preventScroll: true }); } } }
 
 // ---------- layout ----------
 const cv = $('scene'), g = cv.getContext('2d'), ch = $('chart'), q = ch.getContext('2d');
@@ -193,13 +202,14 @@ function ground(i, h, stone, t) {
   const floor = y === L.d - 1 ? -2.2 : -1.2;
   for (let k = kind; k > floor; k--) {
     const a = k === kind ? h : k, yy = snap(oy + (y + 1) * D - a * H), yb = snap(oy + (y + 1) * D - Math.max(floor, k - 1) * H);
-    g.fillStyle = stone && k === kind ? STONE[1] : (GROUND[k] || GROUND[-1])[1]; g.fillRect(X, yy, w, yb - yy);
+    g.fillStyle = (GROUND[k] || GROUND[-1])[1]; g.fillRect(X, yy, w, yb - yy);
   }
-  g.fillStyle = stone ? STONE[0] : GROUND[kind][0]; g.fillRect(X, Y, w, Y2 - Y);
+  g.fillStyle = GROUND[kind][0]; g.fillRect(X, Y, w, Y2 - Y);
   if ((x + y) % 2) { g.fillStyle = 'rgba(60,40,10,.045)'; g.fillRect(X, Y, w, Y2 - Y); }
   const px = (k) => X + C * (0.1 + 0.8 * rnd(i, k)), py = (k) => Y + D * (0.12 + 0.76 * rnd(i, k + 50));
-  if (stone) {
-    for (let k = 0; k < 6; k++) { g.fillStyle = k % 2 ? '#a3a8a5' : '#7c8283'; ell(g, X + C * (0.2 + 0.3 * (k % 3)), Y + D * (0.3 + 0.42 * (k > 2)), C * 0.15, D * 0.17); g.fill(); }
+  if (stone) { // a rock went in here: cobbles set in ground of this height
+    g.lineWidth = Math.max(1, C * 0.02); g.strokeStyle = STONE[1];
+    for (let k = 0; k < 5; k++) { g.fillStyle = k % 2 ? '#a9aeab' : '#8d9291'; ell(g, X + C * [0.25, 0.73, 0.5, 0.24, 0.76][k], Y + D * [0.27, 0.25, 0.52, 0.77, 0.76][k], C * 0.12, D * 0.12); g.fill(); g.stroke(); }
   } else if (kind <= 0) { // ripples left by the water
     g.strokeStyle = kind < 0 ? 'rgba(30,34,28,.25)' : 'rgba(90,62,24,.32)'; g.lineWidth = Math.max(1, C * 0.022); g.lineCap = 'round';
     for (let k = 0; k < 4; k++) { const a = X + C * (0.1 + 0.3 * rnd(i, k)), b = Y + D * (0.18 + 0.21 * k), l = C * (0.3 + 0.2 * rnd(i, k + 9)); g.beginPath(); g.moveTo(a, b); g.quadraticCurveTo(a + l / 4, b - D * 0.06, a + l / 2, b); g.quadraticCurveTo(a + l * 0.75, b + D * 0.06, a + l, b); g.stroke(); }
@@ -268,7 +278,7 @@ function raft(x, y, s) {
   g.save(); g.translate(x, y); g.scale(s, s); g.lineWidth = 0.035; g.strokeStyle = '#4c3322'; g.lineJoin = 'round';
   for (let k = 0; k < 4; k++) {
     const yy = -0.3 + k * 0.16, j = [0.02, -0.03, 0.03, -0.01][k];
-    g.beginPath(); g.roundRect(-0.43 + j, yy, 0.86, 0.17, 0.08); g.fillStyle = k % 2 ? '#a87c52' : '#b98d60'; g.fill(); g.stroke();
+    g.beginPath(); if (g.roundRect) g.roundRect(-0.43 + j, yy, 0.86, 0.17, 0.08); else g.rect(-0.43 + j, yy, 0.86, 0.17); g.fillStyle = k % 2 ? '#a87c52' : '#b98d60'; g.fill(); g.stroke();
     g.beginPath(); g.ellipse(0.4 + j, yy + 0.085, 0.035, 0.065, 0, 0, 7); g.fillStyle = '#e0bd8c'; g.fill(); g.stroke();
   }
   g.strokeStyle = '#f0e3c4'; g.lineWidth = 0.055; for (const a of [-0.24, 0.2]) { g.beginPath(); g.moveTo(a, -0.3); g.lineTo(a, 0.34); g.stroke(); }
@@ -394,14 +404,14 @@ function chart() {
 
 let lastT = 0;
 function tick(t) {
+  requestAnimationFrame(tick); // asked for first, so one bad frame can never freeze the game
   const dt = Math.min(60, t - lastT); lastT = t;
-  if (anim) { anim.k += dt / (queued ? anim.ms * 0.6 : anim.ms); if (anim.k >= 1) anim = null; }
-  if (queued && (!anim || anim.k >= 0.82)) { const d = queued; queued = null; go(d); }
+  if (anim) { anim.k += dt * (1 + 1.4 * queue.length) / anim.ms; if (anim.k >= 1) anim = null; }
+  if (queue.length && (!anim || anim.k >= 0.82)) go(queue.shift());
   if (shake > 0) shake = Math.max(0, shake - dt / 260);
   const target = past.length; shownTurn += (target - shownTurn) * Math.min(1, dt / (calm.matches ? 1 : 90)); if (Math.abs(target - shownTurn) < 0.004) shownTurn = target;
   runDemo(dt);
   frame(t); chart();
-  requestAnimationFrame(tick);
 }
 
 // ---------- input ----------
@@ -414,7 +424,7 @@ addEventListener('keydown', (e) => {
   if (c === 'm') return toggleSound();
   if (c === 'Escape') { if (document.body.className === 'list') back(); else if (!document.body.className) levels(); return; }
   if (document.body.className) return;
-  if (KEYS[c]) { e.preventDefault(); if (!$('done').hidden) return; go(KEYS[c]); }
+  if (KEYS[c]) { e.preventDefault(); if (!$('done').hidden || (e.repeat && queue.length)) return; go(KEYS[c]); }
   else if (c === 'z' || c === 'u' || c === 'Backspace') { e.preventDefault(); undo(); }
   else if (c === 'r') restart();
   else if (c === 'h') showHint();

@@ -80,3 +80,4 @@ body.home #bar, body.home #tip, body.home #deck, body.list #bar, body.list #tip,
   #home h2 { font-size: 52px; }
 }
 @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
+@media (max-width: 345px) { #keys svg { display: none; } }

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { start, step, solve, won, water, DIRS } from '../src/rules.js'; import { LEVELS, CHAPTERS } from '../src/levels.js';
+import { start, step, push, solve, won, water, DIRS } from '../src/rules.js'; import { LEVELS, CHAPTERS } from '../src/levels.js';
 const play = (lv, path) => { let [L, s] = start({ name: 't', ...lv }); for (const d of path) { s = step(L, s, d); if (!s) return [L, null]; } return [L, s]; };
 
 test('every level can be solved, and par is the fewest moves possible', () => {
@@ -31,3 +31,9 @@ test('states are never changed in place, so undo is safe', () => {
   for (const lv of LEVELS) { const [L, s] = start(lv), before = JSON.stringify([s, [...s.h]]); for (const d in DIRS) step(L, s, d); assert.equal(JSON.stringify([s, [...s.h]]), before); }
 });
 test('the tide repeats', () => { const [L] = start(LEVELS[4]); assert.equal(water(L, 0), water(L, 3)); });
+test('rock and raft levels need their rocks and rafts', () => {
+  LEVELS.forEach((lv, i) => { for (const c of ['o', 'r']) { if (!lv.map.some((r) => r.includes(c))) continue; const bare = { ...lv, map: lv.map.map((r) => r.replaceAll(c, '')) }; assert.equal(solve(...start(bare)).path, null, `${i + 1} ${lv.name} can be won without ${c}`); } });
+});
+test('a rock that can move is told apart from a move the tide forbids', () => {
+  let [L, s] = start(LEVELS[29]); s = step(L, s, 'down'); assert.equal(step(L, s, 'down'), null); assert.ok(push(L, s, s.p + L.w, 0, 1), 'the rock itself is free');
+});
