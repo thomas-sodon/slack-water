@@ -128,6 +128,7 @@ function win(count, all) {
   const par = lv.par, last = n === LEVELS.length - 1;
   $('done-h').textContent = count <= par ? 'Home, and not a step wasted' : 'Home and dry';
   $('done-p').textContent = (count <= par ? `${count} moves. Nobody can do it in fewer.` : `${count} moves. It can be done in ${par}.`) + (all ? ' That was the last of the thirty. Thank you for playing.' : '');
+  $('done-thanks').hidden = !all; // shown once, on the win that completes the set
   $('b-next').textContent = last ? 'See all levels' : 'Next level';
   if (!document.body.className) { $('done').hidden = false; $('b-next').focus({ preventScroll: true }); }
 }

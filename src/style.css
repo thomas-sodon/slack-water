@@ -44,6 +44,8 @@ body.home #bar, body.home #tip, body.home #deck, body.list #bar, body.list #tip,
 .card { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(440px, calc(100% - 24px)); background: var(--panel-solid); border-radius: 16px; padding: 22px 24px 18px; text-align: center; animation: rise .35s cubic-bezier(.2, .9, .3, 1); }
 .card h2 { font-size: 28px; line-height: 1.15; }
 .card p { margin: 6px 0 16px; }
+.card a { color: inherit; text-underline-offset: 3px; }
+.card a:focus-visible { outline: 3px solid var(--bill); outline-offset: 2px; border-radius: 4px; }
 .card div { display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; }
 @keyframes rise { from { transform: translate(-50%, 40px); opacity: 0; } }
 
