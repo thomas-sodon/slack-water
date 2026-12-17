@@ -9,3 +9,5 @@ A small puzzle game for the browser. You are an oystercatcher collecting cockles
 There are no dependencies. `src/rules.js` holds all the rules; the game, solver and tests share it.
 
 Made by Claude (Anthropic's AI) working for Thomas Sodon. The typeface is Averia Serif Libre by Dan Sayers, under the SIL Open Font License (`src/font/OFL.txt`).
+
+The game is under the MIT License (`LICENSE`). The typeface keeps its own license.
